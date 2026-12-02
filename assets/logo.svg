@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nyxa">
+  <defs>
+    <linearGradient id="nx" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b69cff"/>
+      <stop offset="1" stop-color="#3fe0d0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#0c0c14"/>
+  <path d="M38.5 10.5A23 23 0 1 0 53.5 44 19 19 0 0 1 38.5 10.5Z" fill="url(#nx)"/>
+  <path d="M14 33c5-7 11-10 17-10s12 3 17 10c-5 7-11 10-17 10S19 40 14 33Z" fill="#0c0c14"/>
+  <circle cx="31" cy="33" r="6" fill="url(#nx)"/>
+  <circle cx="31" cy="33" r="2.4" fill="#0c0c14"/>
+  <circle cx="33.2" cy="30.8" r="1.1" fill="#fff"/>
+</svg>

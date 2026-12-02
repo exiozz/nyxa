@@ -1,0 +1,16 @@
+{
+  "name": "Nyxa",
+  "short_name": "Nyxa",
+  "description": "Réseau chiffré pair-à-pair pour l'OPSEC, l'OSINT et le hacking éthique.",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0c14",
+  "theme_color": "#0c0c14",
+  "lang": "fr",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

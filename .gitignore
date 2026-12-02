@@ -1,0 +1,6 @@
+node_modules/
+dist/
+vendor/
+js/words.js
+assets/icon-*.png
+.vercel

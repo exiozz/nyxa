@@ -1,0 +1,100 @@
+// Réglages : synchro QR, sauvegarde, sécurité, panique
+import * as db from '../store.js';
+import * as sync from '../sync.js';
+import { layout, page } from '../shell.js';
+import { html, render, $, toast, modal, download, confirmBox, promptBox, raw, fmtTime, copy } from '../ui.js';
+import { qrSvg } from './scan.js';
+import { rand, b64url } from '../crypto.js';
+
+export async function mount(main) {
+  const { content } = layout(main, { title: 'Réglages', sub: 'synchro, sécurité, sauvegarde' });
+  let off = null;
+  const draw = () => {
+    const s = db.get('me', 'settings') || {};
+    const dev = db.get('device', 'self');
+    let turn = {}; try { turn = JSON.parse(localStorage.getItem('nyxa.turn') || '{}') || {}; } catch {}
+    render(content, page(html`
+      <div class="card">
+        <h2>📱 Synchro entre tes appareils</h2>
+        <p class="muted small">Scanne le QR code avec ton téléphone : il ouvre Nyxa et se lie à cet appareil. Ensuite, tout se synchronise automatiquement en pair-à-pair, chiffré de bout en bout, dès que les deux appareils sont ouverts en même temps. Aucun serveur ne stocke tes données.</p>
+        <div class="row"><span id="sst" class="pill">…</span><span class="small dim">Cet appareil : ${dev?.name || '—'}</span></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn grd" id="showQr">Afficher le QR code</button>
+          <button class="btn" id="syncNow">Synchroniser maintenant</button>
+          <button class="btn danger sm" id="rotate">Révoquer tous les appareils liés</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>🔐 Sécurité</h2>
+        <label>Verrouillage automatique</label>
+        <select id="autolock">${[5, 15, 30, 60, 0].map(m => html`<option value="${m}" ${+(s.autolock ?? 15) === m ? raw('selected') : ''}>${m ? m + ' min d\'inactivité' : 'Jamais'}</option>`)}</select>
+        <div class="row" style="margin-top:12px"><button class="btn" id="chpw">Changer le mot de passe du coffre</button></div>
+      </div>
+      <div class="card">
+        <h2>🛰️ Réseau P2P</h2>
+        <p class="small muted">En WebRTC, les pairs connectés voient ton adresse IP. Pour la masquer : utilise un VPN, ou indique ton propre serveur TURN et active « relais uniquement ».</p>
+        <label>Serveur TURN (optionnel)</label><input type="text" id="turnUrl" placeholder="turns:turn.exemple.com:5349" value="${turn.urls || ''}">
+        <div class="row"><input type="text" id="turnUser" placeholder="utilisateur" value="${turn.username || ''}" style="flex:1"><input type="password" id="turnPass" placeholder="mot de passe" value="${turn.credential || ''}" style="flex:1"></div>
+        <label class="chk"><input type="checkbox" id="relayOnly" ${turn.relayOnly ? raw('checked') : ''}> Relais uniquement (aucune connexion directe, IP cachée aux pairs)</label>
+        <button class="btn sm" id="saveTurn">Enregistrer</button>
+      </div>
+      <div class="card">
+        <h2>💾 Sauvegarde</h2>
+        <p class="small muted">Fichier .nyxa chiffré avec un mot de passe de ton choix.</p>
+        <div class="row"><button class="btn" id="exp">Exporter</button><label class="btn" style="margin:0;text-transform:none;letter-spacing:0;font-size:inherit;color:inherit">Importer<input type="file" id="imp" accept=".nyxa,application/json" hidden></label></div>
+      </div>
+      <div class="card" style="border-color:#5a1a2a">
+        <h2>🚨 Mode panique</h2>
+        <p class="small muted">Efface immédiatement toutes les données Nyxa de cet appareil (coffre, clés, cache). Tes autres appareils liés ne sont pas touchés.</p>
+        <button class="btn danger" id="panic">Tout effacer maintenant</button>
+      </div>`));
+
+    off?.(); off = sync.onStatus(st => { const e = $('#sst'); if (e) { e.className = 'pill ' + (st.peers ? 'ok' : st.on ? 'acc' : ''); e.textContent = st.peers ? `🟢 ${st.peers} appareil(s) connecté(s)` + (st.last ? ' · ' + fmtTime(st.last) : '') : st.on ? '⏳ En attente d\'un autre appareil' : 'Désactivée'; } });
+
+    $('#showQr').onclick = async () => {
+      const sec = await sync.ensureSecret();
+      const url = sync.linkUrl(sec);
+      modal(html`<h2>Lier un appareil</h2>
+        <p class="small muted">Scanne avec l'appareil photo de ton téléphone. <b class="warn">Ce QR donne accès à toutes tes données : ne le montre à personne.</b></p>
+        <div style="text-align:center"><div class="qr">${raw(qrSvg(url))}</div></div>
+        <div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm" id="cpl">Copier le lien</button><button class="btn ghost sm" data-close>Fermer</button></div>
+        <p class="small dim" style="margin-top:10px">Garde Nyxa ouvert ici pendant la liaison.</p>`,
+        d => { $('#cpl', d).onclick = () => copy(url, 'Lien copié'); });
+      sync.start(sec);
+    };
+    $('#syncNow').onclick = () => sync.syncNow().then(() => toast('Synchro envoyée', 'ok'));
+    $('#rotate').onclick = async () => {
+      if (!await confirmBox('Une nouvelle clé de synchro sera créée. Tes appareils actuels ne recevront plus rien tant que tu ne les relies pas à nouveau.', 'Révoquer', true)) return;
+      await db.put('me', { id: 'sync', secret: b64url(rand(32)) });
+      sync.start(); toast('Clé de synchro renouvelée', 'ok');
+    };
+    $('#autolock').onchange = async e => { await db.put('me', { ...(db.get('me', 'settings') || { id: 'settings' }), id: 'settings', autolock: +e.target.value }); toast('Enregistré (effet au prochain déverrouillage)', 'ok'); };
+    $('#chpw').onclick = async () => {
+      const p = await promptBox('Nouveau mot de passe', { type: 'password', label: '14 caractères minimum conseillés' });
+      if (!p) return; if (p.length < 10) return toast('Trop court', 'err');
+      const p2 = await promptBox('Confirmer', { type: 'password' }); if (p !== p2) return toast('Différents', 'err');
+      toast('Re-chiffrement…'); await db.changePassword(p); toast('Mot de passe changé', 'ok');
+    };
+    $('#saveTurn').onclick = () => {
+      const urls = $('#turnUrl').value.trim();
+      if (!urls) localStorage.removeItem('nyxa.turn');
+      else localStorage.setItem('nyxa.turn', JSON.stringify({ urls, username: $('#turnUser').value, credential: $('#turnPass').value, relayOnly: $('#relayOnly').checked }));
+      toast('Enregistré. Recharge la page pour l\'appliquer.', 'ok');
+    };
+    $('#exp').onclick = async () => {
+      const p = await promptBox('Mot de passe de la sauvegarde', { type: 'password' }); if (!p) return;
+      download(`nyxa-${new Date().toISOString().slice(0, 10)}.nyxa`, await db.exportBackup(p), 'application/json');
+    };
+    $('#imp').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const p = await promptBox('Mot de passe de la sauvegarde', { type: 'password' }); if (!p) return;
+      try { const n = await db.importBackup(await f.text(), p); toast(n + ' éléments importés', 'ok'); } catch { toast('Fichier ou mot de passe invalide', 'err'); }
+    };
+    $('#panic').onclick = async () => {
+      if (!await confirmBox('Tout effacer de cet appareil, sans retour possible ?', 'Effacer', true)) return;
+      sync.stop(); await db.wipe(); location.replace(location.pathname);
+    };
+  };
+  draw();
+  return () => off?.();
+}
