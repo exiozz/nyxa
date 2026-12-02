@@ -24,6 +24,7 @@ export async function mount(main) {
           <button class="btn danger sm" id="rotate">Révoquer tous les appareils liés</button>
         </div>
       </div>
+      <div class="card" id="licCard"><h2>Clé d'accès</h2><p class="small muted">Vérification…</p></div>
       <div class="card">
         <h2>🎨 Apparence</h2>
         <div class="row">${[['red', '🔴 Rouge (défaut)'], ['violet', '🟣 Violet nuit']].map(([k, n]) => html`<button class="btn ${(document.documentElement.dataset.theme || 'red') === k ? 'pri' : ''}" data-theme-set="${k}">${n}</button>`)}</div>
@@ -67,6 +68,15 @@ export async function mount(main) {
       sync.start(sec);
     };
     document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { const t = b.dataset.themeSet; document.documentElement.dataset.theme = t; try { localStorage.setItem('nyxa.theme', t); } catch {} draw(); });
+    import('../license.js').then(async L => {
+      const lic = await L.current(); const el = $('#licCard'); if (!el) return;
+      render(el, html`<h2>Clé d'accès</h2>${lic ? html`<div class="row"><span class="pill ok">${lic.planName}</span><span class="small muted">${lic.exp ? 'expire le ' + new Date(lic.exp).toLocaleDateString('fr-FR') : 'sans expiration'}</span><span class="small dim mono">id ${lic.id}</span></div>
+        <div class="row" style="margin-top:12px"><button class="btn sm" id="licChange">Changer de clé</button><a class="btn sm ghost" href="${L.BUY_URL}" target="_blank" rel="noopener noreferrer">Passer Pro</a></div>` : html`<p class="bad small">Aucune clé valide.</p>`}`);
+      $('#licChange')?.addEventListener('click', async () => {
+        const k = await promptBox('Nouvelle clé', { label: 'clé d\'accès', placeholder: 'NYXA-…' }); if (!k) return;
+        try { const l = await L.verifyKey(k); L.storeKey(k.replace(/\s+/g, '')); toast('Clé ' + l.planName + ' activée', 'ok'); draw(); } catch (e) { toast(e.message, 'err'); }
+      });
+    });
     $('#syncNow').onclick = () => sync.syncNow().then(() => toast('Synchro envoyée', 'ok'));
     $('#rotate').onclick = async () => {
       if (!await confirmBox('Une nouvelle clé de synchro sera créée. Tes appareils actuels ne recevront plus rien tant que tu ne les relies pas à nouveau.', 'Révoquer', true)) return;

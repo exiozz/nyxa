@@ -382,3 +382,6 @@ label { font-family: var(--mono); text-transform: lowercase; letter-spacing: .02
   .land h1.headline, .land .lede, .l-idx { margin-bottom: 0; }
   .land-in { gap: 18px; }
 }
+.key-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.key-ways .btn { justify-content: center; font-size: .85rem; }
+@media (max-width: 420px) { .key-ways { grid-template-columns: 1fr; } }

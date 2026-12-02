@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const out = 'dist';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out + '/vendor', { recursive: true });
-for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'assets']) cpSync(f, out + '/' + f, { recursive: true });
+for (const f of ['index.html', 'admin.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'assets']) cpSync(f, out + '/' + f, { recursive: true });
 
 await build({ stdin: { contents: "export { joinRoom } from 'trystero'", resolveDir: '.' }, bundle: true, format: 'esm', minify: true, outfile: out + '/vendor/trystero.js', legalComments: 'eof' });
 await build({ entryPoints: [require.resolve('qrcode-generator')], minify: true, outfile: out + '/vendor/qrcode.js', legalComments: 'eof' });

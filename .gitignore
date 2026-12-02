@@ -4,3 +4,5 @@ vendor/
 js/words.js
 assets/icon-*.png
 .vercel
+NYXA-CLE-PRIVEE*.json
+*.pem

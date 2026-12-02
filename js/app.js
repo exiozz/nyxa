@@ -4,6 +4,8 @@ import { html, render, $, toast } from './ui.js';
 import { newIdentity, fingerprint, randInt } from './crypto.js';
 import { drawShell, go } from './shell.js';
 import * as sync from './sync.js';
+import * as license from './license.js';
+const { BUY_URL, FREE_URL } = license;
 
 const app = document.getElementById('app');
 
@@ -14,7 +16,7 @@ function scorePass(p) {
   return Math.min(5, s);
 }
 
-function lockScreen(meta, linkSecret) {
+function lockScreen(meta, linkSecret, needKey = false) {
   const fresh = !meta;
   render(app, html`
   <div class="lock land">
@@ -33,8 +35,20 @@ function lockScreen(meta, linkSecret) {
       <section class="l-right">
         <div class="eye-big" id="eye"></div>
         <div class="panel">
-          <div class="panel-h"><span>${fresh ? (linkSecret ? 'LIAISON' : 'NOUVEAU COFFRE') : 'COFFRE VERROUILLÉ'}</span><span class="dim">AES-256-GCM</span></div>
-          ${fresh ? html`
+          <div class="panel-h"><span>${needKey ? 'ACTIVATION' : fresh ? (linkSecret ? 'LIAISON' : 'NOUVEAU COFFRE') : 'COFFRE VERROUILLÉ'}</span><span class="dim">${needKey ? 'CLÉ SIGNÉE' : 'AES-256-GCM'}</span></div>
+          ${needKey ? html`
+            <p class="small muted">Nyxa s'utilise avec une clé d'accès. Elle est vérifiée sur ton appareil (signature cryptographique), sans compte et sans serveur.</p>
+            <form id="kf">
+              <label for="key">clé d'accès</label>
+              <textarea id="key" rows="3" class="mono" style="min-height:0;font-size:.8rem;word-break:break-all" placeholder="NYXA-…" autocomplete="off" spellcheck="false" required></textarea>
+              <button class="btn pri wide" id="kgo">Activer <span class="kbd-in">↵</span></button>
+              <p id="kst" class="small muted" style="margin-top:10px"></p>
+            </form>
+            <div class="key-ways">
+              <a class="btn" href="${BUY_URL}" target="_blank" rel="noopener noreferrer">Acheter une clé</a>
+              <a class="btn ghost" href="${FREE_URL}" target="_blank" rel="noopener noreferrer">Obtenir une clé gratuite</a>
+            </div>
+          ` : fresh ? html`
             <p class="small muted">${linkSecret ? 'Choisis un mot de passe pour cet appareil. Ton profil, tes dossiers et tes messages vont arriver depuis ton autre appareil.' : html`Ce mot de passe chiffre tout sur cet appareil. <b>Aucune récupération possible</b> : si tu l'oublies, tout est perdu.`}</p>
             <form id="f">
               ${linkSecret ? '' : html`<label for="name">pseudo</label><input type="text" id="name" maxlength="32" required autocomplete="off" placeholder="ghost">`}
@@ -63,11 +77,26 @@ function lockScreen(meta, linkSecret) {
       <div class="l-src">0 cookie · 0 traceur · <a href="https://github.com/exiozz/nyxa" target="_blank" rel="noopener noreferrer">code source</a></div>
     </footer>
   </div>`);
-  import('./eye.js').then(m => { m.mountEye($('#eye'), { size: innerWidth < 860 ? 140 : 190 }); m.mountEye($('#eyeMini'), { size: 22, mini: true }); });
+  import('./eye.js').then(m => { m.mountEye($('#eye'), { size: innerWidth < 860 ? 200 : 280 }); m.mountEye($("#eyeMini"), { size: 24, mini: true }); });
   const clk = () => { const e = $('#clk'); if (!e) return clearInterval(ci); e.textContent = new Date().toISOString().slice(11, 19); };
   const ci = setInterval(clk, 1000); clk();
   bootLog($('#term'));
 
+  if (needKey) {
+    const ta = $('#key'), kst = $('#kst');
+    ta.focus();
+    ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#kf').requestSubmit(); } };
+    $('#kf').onsubmit = async e => {
+      e.preventDefault();
+      try {
+        const lic = await license.verifyKey(ta.value);
+        license.storeKey(ta.value.replace(/\s+/g, ''));
+        kst.innerHTML = `<span class="ok">Clé ${lic.planName} activée${lic.exp ? ' jusqu\'au ' + new Date(lic.exp).toLocaleDateString('fr-FR') : ''}.</span>`;
+        setTimeout(() => lockScreen(meta, linkSecret), 700);
+      } catch (err) { kst.innerHTML = `<span class="bad">${err.message}</span>`; }
+    };
+    return;
+  }
   const st = $('#st');
   const p1 = $('#p1');
   if (fresh) p1.oninput = () => { const s = scorePass(p1.value); $('#pm').style.width = s * 20 + '%'; };
@@ -165,6 +194,7 @@ function route() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const meta = await db.getMeta();
   const m = location.hash.match(/^#link\/([\w-]{20,})/);
+  if (!await license.current()) return lockScreen(meta, m && !meta ? m[1] : undefined, true);
   if (m && !meta) return lockScreen(null, m[1]);
   if (m && meta) { toast('Cet appareil a déjà un coffre : déverrouille-le. Pour le relier, efface-le d\'abord.'); history.replaceState(null, '', '#'); }
   lockScreen(meta);
