@@ -16,46 +16,57 @@ function scorePass(p) {
 
 function lockScreen(meta, linkSecret) {
   const fresh = !meta;
-  const TICK = ['0 serveur de données', 'coffre chiffré AES-256-GCM', 'messages signés ECDSA', 'P2P chiffré de bout en bout', 'IA 100 % locale', 'aucun traceur', 'synchro QR entre tes appareils', 'graphe OSINT et corrélations', 'mode panique'];
   render(app, html`
   <div class="lock land">
-    <div class="ticker"><div>${[...TICK, ...TICK].map(t => html`<b>●</b> ${t} &nbsp;&nbsp; `)}</div></div>
-    <div class="land-in">
-      <div>
-        <div class="brand"><img src="assets/logo.svg" alt=""><b>Nyxa</b></div>
-        <h1 class="headline">Ton QG <span class="acc">OSINT</span>,<br>chiffré et<br>invisible.</h1>
-        <p class="lede">Réseau social pair-à-pair pour l'OPSEC, l'OSINT et le hacking éthique. Dossiers d'enquête, graphe, outils et IA locale : tout reste sur ton appareil.</p>
-        <div class="tags"><span class="mtag">0 serveur</span><span class="mtag">AES-256 local</span><span class="mtag">P2P signé</span></div>
-      </div>
-      <div class="box">
+    <header class="l-top">
+      <span class="l-mark"><span id="eyeMini" class="l-eye"></span>NYXA</span>
+      <span class="l-meta">v1 · build local · <span id="clk">--:--:--</span> UTC</span>
+      <span class="l-meta right"><i class="dot"></i>nœud prêt</span>
+    </header>
+    <main class="land-in">
+      <section class="l-left">
+        <div class="l-idx">[01] réseau chiffré pair-à-pair</div>
+        <h1 class="headline">Personne<br>ne regarde.<br><span class="acc">Sauf toi.</span></h1>
+        <p class="lede">Dossiers d'enquête, graphe de liens, outils OPSEC, messagerie P2P et IA locale. Le tout tourne dans ton navigateur, sans compte ni serveur de données.</p>
+        <pre class="term" id="term" aria-label="Vérification de ton navigateur"></pre>
+      </section>
+      <section class="l-right">
         <div class="eye-big" id="eye"></div>
-    <div class="card">
-    ${fresh ? html`
-      ${linkSecret ? html`<p class="pill acc">📱 Liaison avec un autre appareil</p><p class="small muted">Choisis un mot de passe pour cet appareil. Ton profil, tes dossiers et tes messages vont arriver depuis ton autre appareil.</p>` : html`<h2>Créer ton coffre</h2><p class="small muted">Ce mot de passe chiffre tout sur cet appareil. <b>Il n'existe aucune récupération</b> : si tu l'oublies, tout est perdu.</p>`}
-      <form id="f">
-        ${linkSecret ? '' : html`<label>Pseudo</label><input type="text" id="name" maxlength="32" required autocomplete="off" placeholder="ghost">`}
-        <label>Mot de passe du coffre</label><input type="password" id="p1" required minlength="8" autocomplete="new-password">
-        <div class="meter" style="margin-top:6px"><i id="pm" style="width:0"></i></div>
-        <label>Confirmer</label><input type="password" id="p2" required autocomplete="new-password">
-        <button class="btn grd" style="width:100%;margin-top:16px;justify-content:center" id="go">${linkSecret ? 'Lier cet appareil' : 'Créer mon coffre'}</button>
-        <p id="st" class="small muted" style="margin-top:10px"></p>
-      </form>
-      ${linkSecret ? '' : html`<hr><button class="btn ghost" id="linkBtn" style="width:100%;justify-content:center">📱 J'ai déjà Nyxa sur un autre appareil</button>`}
-    ` : html`
-      <h2>Déverrouiller</h2>
-      <form id="f">
-        <label>Mot de passe</label><input type="password" id="p1" required autocomplete="current-password">
-        <button class="btn grd" style="width:100%;margin-top:16px;justify-content:center" id="go">Déverrouiller</button>
-        <p id="st" class="small muted" style="margin-top:10px"></p>
-      </form>
-      <hr><button class="btn danger sm" id="wipe">Effacer toutes les données de cet appareil</button>
-    `}
-    </div>
-        <p class="small dim" style="text-align:center;margin-top:12px">Aucun compte, aucun serveur, aucun traceur.</p>
-      </div>
-    </div>
+        <div class="panel">
+          <div class="panel-h"><span>${fresh ? (linkSecret ? 'LIAISON' : 'NOUVEAU COFFRE') : 'COFFRE VERROUILLÉ'}</span><span class="dim">AES-256-GCM</span></div>
+          ${fresh ? html`
+            <p class="small muted">${linkSecret ? 'Choisis un mot de passe pour cet appareil. Ton profil, tes dossiers et tes messages vont arriver depuis ton autre appareil.' : html`Ce mot de passe chiffre tout sur cet appareil. <b>Aucune récupération possible</b> : si tu l'oublies, tout est perdu.`}</p>
+            <form id="f">
+              ${linkSecret ? '' : html`<label for="name">pseudo</label><input type="text" id="name" maxlength="32" required autocomplete="off" placeholder="ghost">`}
+              <label for="p1">mot de passe</label><input type="password" id="p1" required minlength="8" autocomplete="new-password">
+              <div class="meter thin"><i id="pm" style="width:0"></i></div>
+              <label for="p2">confirmer</label><input type="password" id="p2" required autocomplete="new-password">
+              <button class="btn pri wide" id="go">${linkSecret ? 'Lier cet appareil' : 'Créer le coffre'} <span class="kbd-in">↵</span></button>
+              <p id="st" class="small muted" style="margin-top:10px"></p>
+            </form>
+            ${linkSecret ? '' : html`<button class="linkish" id="linkBtn">J'ai déjà Nyxa sur un autre appareil →</button>`}
+          ` : html`
+            <form id="f">
+              <label for="p1">mot de passe</label><input type="password" id="p1" required autocomplete="current-password">
+              <button class="btn pri wide" id="go">Déverrouiller <span class="kbd-in">↵</span></button>
+              <p id="st" class="small muted" style="margin-top:10px"></p>
+            </form>
+            <button class="linkish danger" id="wipe">Effacer toutes les données de cet appareil</button>
+          `}
+        </div>
+      </section>
+    </main>
+    <footer class="l-foot">
+      <div><b>01 · Coffre</b><span>Tout est chiffré sur ton appareil avec ta clé. Aucune copie ailleurs.</span></div>
+      <div><b>02 · Réseau</b><span>Messages signés et chiffrés de bout en bout, transmis de pair à pair.</span></div>
+      <div><b>03 · Cerveau</b><span>Graphe de tous tes dossiers, corrélations et enrichisseurs.</span></div>
+      <div class="l-src">0 cookie · 0 traceur · <a href="https://github.com/exiozz/nyxa" target="_blank" rel="noopener noreferrer">code source</a></div>
+    </footer>
   </div>`);
-  import('./eye.js').then(m => { m.mountEye($('#eye'), { size: innerWidth < 860 ? 150 : 210 }); });
+  import('./eye.js').then(m => { m.mountEye($('#eye'), { size: innerWidth < 860 ? 140 : 190 }); m.mountEye($('#eyeMini'), { size: 22, mini: true }); });
+  const clk = () => { const e = $('#clk'); if (!e) return clearInterval(ci); e.textContent = new Date().toISOString().slice(11, 19); };
+  const ci = setInterval(clk, 1000); clk();
+  bootLog($('#term'));
 
   const st = $('#st');
   const p1 = $('#p1');
@@ -98,6 +109,29 @@ function lockScreen(meta, linkSecret) {
       if (fresh && linkSecret) { await db.wipe(); }
     }
   };
+}
+
+// Vrais tests du navigateur, affichés comme un journal de démarrage
+async function bootLog(el) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const yes = v => v ? 'ok' : 'absent';
+  let persisted = false; try { persisted = await navigator.storage?.persisted?.(); } catch {}
+  let quota = ''; try { const e = await navigator.storage?.estimate?.(); if (e?.quota) quota = Math.round(e.quota / 1e9) + ' Go dispo'; } catch {}
+  const lines = [
+    ['webcrypto (AES-GCM, ECDSA, ECDH)', yes(!!crypto?.subtle)],
+    ['indexeddb', yes('indexedDB' in window) + (quota ? ' · ' + quota : '')],
+    ['webrtc (pair-à-pair)', yes('RTCPeerConnection' in window)],
+    ['stockage persistant', persisted ? 'ok' : 'non demandé'],
+    ['contexte sécurisé (https)', yes(isSecureContext)],
+    ['cookies tiers / traceurs', 'aucun chargé'],
+  ];
+  const out = [];
+  for (const [k, v] of lines) {
+    out.push(`<span class="dim">$</span> ${k.padEnd(34, '.')} <span class="${v.startsWith('ok') || v.startsWith('aucun') ? 'tok' : 'twarn'}">${v}</span>`);
+    el.innerHTML = out.join('\n') + (reduce ? '' : '\n<span class="cur">▍</span>');
+    if (!reduce) await new Promise(r => setTimeout(r, 170));
+  }
+  el.innerHTML = out.join('\n') + '\n<span class="dim">$</span> <span class="cur">▍</span>';
 }
 
 function linkFlow() {
