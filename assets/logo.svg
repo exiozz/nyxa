@@ -1,14 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nyxa">
   <defs>
-    <linearGradient id="nx" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#b69cff"/>
-      <stop offset="1" stop-color="#3fe0d0"/>
+    <linearGradient id="nxg" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d6c8ff"/>
+      <stop offset=".45" stop-color="#8b6cff"/>
+      <stop offset="1" stop-color="#2ee6d6"/>
     </linearGradient>
+    <radialGradient id="nxbg" cx="32" cy="20" r="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d1638"/>
+      <stop offset="1" stop-color="#07070d"/>
+    </radialGradient>
+    <radialGradient id="nxglow" cx="32" cy="32" r="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b6cff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#8b6cff" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="#0c0c14"/>
-  <path d="M38.5 10.5A23 23 0 1 0 53.5 44 19 19 0 0 1 38.5 10.5Z" fill="url(#nx)"/>
-  <path d="M14 33c5-7 11-10 17-10s12 3 17 10c-5 7-11 10-17 10S19 40 14 33Z" fill="#0c0c14"/>
-  <circle cx="31" cy="33" r="6" fill="url(#nx)"/>
-  <circle cx="31" cy="33" r="2.4" fill="#0c0c14"/>
-  <circle cx="33.2" cy="30.8" r="1.1" fill="#fff"/>
+  <rect width="64" height="64" rx="18" fill="url(#nxbg)"/>
+  <rect x=".75" y=".75" width="62.5" height="62.5" rx="17.25" fill="none" stroke="url(#nxg)" stroke-opacity=".35" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="16" fill="url(#nxglow)"/>
+  <path d="M9 32C15 21.5 23 16.5 32 16.5S49 21.5 55 32C49 42.5 41 47.5 32 47.5S15 42.5 9 32Z" fill="none" stroke="url(#nxg)" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="10" fill="url(#nxg)"/>
+  <circle cx="36.2" cy="28.6" r="8.2" fill="#0b0a16"/>
+  <circle cx="49" cy="15.5" r="1.4" fill="#fff" opacity=".9"/>
 </svg>

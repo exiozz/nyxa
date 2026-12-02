@@ -13,6 +13,10 @@ for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'as
 await build({ stdin: { contents: "export { joinRoom } from 'trystero'", resolveDir: '.' }, bundle: true, format: 'esm', minify: true, outfile: out + '/vendor/trystero.js', legalComments: 'eof' });
 await build({ entryPoints: [require.resolve('qrcode-generator')], minify: true, outfile: out + '/vendor/qrcode.js', legalComments: 'eof' });
 await build({ entryPoints: [require.resolve('jsqr')], minify: true, outfile: out + '/vendor/jsqr.js', legalComments: 'eof' });
+// Polices auto-hébergées (aucune requête vers un service tiers)
+mkdirSync(out + '/fonts', { recursive: true });
+for (const [pkg, file] of [['inter', 'inter-latin-wght-normal.woff2'], ['space-grotesk', 'space-grotesk-latin-wght-normal.woff2'], ['jetbrains-mono', 'jetbrains-mono-latin-wght-normal.woff2']])
+  cpSync(`node_modules/@fontsource-variable/${pkg}/files/${file}`, `${out}/fonts/${file}`);
 cpSync('node_modules/trystero/LICENSE', out + '/vendor/LICENSE-trystero.txt');
 cpSync('node_modules/jsqr/LICENSE', out + '/vendor/LICENSE-jsqr.txt');
 

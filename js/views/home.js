@@ -17,7 +17,7 @@ export async function mount(main) {
     <div class="hero"><div class="row">${avatar(p, 64, p.status || 'online')}<div><div class="muted small">Bon retour,</div><h1 style="margin:0">${p.name}</h1><div class="mono small dim">${p.handle}</div></div>
       <div style="margin-left:auto;text-align:right"><div class="small muted">Score OPSEC</div><div style="font-size:1.8rem;font-weight:800" class="grad">${ic} ${pr.pct} %</div><div class="small dim">${lv}</div></div></div></div>
     <div class="grid">
-      ${[['community', '💬', 'Communauté', 'Espaces chiffrés en P2P, fil, MP'], ['cases', '🗂️', 'Dossiers OSINT', db.all('cases').length + ' dossier(s)'], ['tools', '🛠️', 'Outils', 'Mots de passe, pseudos, profils, métadonnées, liens'], ['ai', '🤖', 'IA locale', db.get('me', 'ai')?.model || 'à configurer'], ['learn', '📚', 'Apprendre', pr.done + '/' + pr.total + ' bonnes pratiques'], ['settings', '📱', 'Synchro téléphone', 'Lier un appareil par QR code']]
+      ${[['community', '💬', 'Communauté', 'Espaces chiffrés en P2P, fil, MP'], ['cases', '🗂️', 'Dossiers OSINT', db.all('cases').length + ' dossier(s)'], ['brain', '🧠', 'Cerveau', 'Graphe global, corrélations, enrichisseurs'], ['tools', '🛠️', 'Outils', 'Mots de passe, pseudos, profils, métadonnées, liens'], ['ai', '🤖', 'IA locale', db.get('me', 'ai')?.model || 'à configurer'], ['learn', '📚', 'Apprendre', pr.done + '/' + pr.total + ' bonnes pratiques'], ['settings', '📱', 'Synchro téléphone', 'Lier un appareil par QR code']]
         .map(([id, i, t, s]) => html`<div class="card tile" data-go="${id}"><div class="ic">${i}</div><h3 style="margin:6px 0 2px">${t}</h3><div class="small muted">${s}</div></div>`)}
     </div>
     <div class="row" style="align-items:stretch;margin-top:14px;gap:14px">

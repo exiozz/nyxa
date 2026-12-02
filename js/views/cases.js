@@ -3,6 +3,7 @@ import * as db from '../store.js';
 import { layout, go } from '../shell.js';
 import { html, render, $, $$, toast, modal, confirmBox, promptBox, download, fmtDate, raw, imageToDataUrl, copy } from '../ui.js';
 import { sha256, hex } from '../crypto.js';
+import { createGraph } from '../graph.js';
 
 export const TYPES = {
   person: ['👤', 'Personne / alias'], account: ['🪪', 'Compte en ligne'], username: ['🏷️', 'Pseudo'], email: ['✉️', 'Email'],
@@ -34,7 +35,7 @@ export async function mount(main, arg) {
     side: html`${list.map(x => html`<button class="chan ${x.id === cid ? 'on' : ''}" data-c="${x.id}">📁 ${x.title}<span class="small dim" style="margin-left:auto">${ents(x.id).length}</span></button>`)}
       ${!list.length ? html`<p class="small dim" style="padding:10px">Aucun dossier.</p>` : ''}`,
     title: c ? '📁 ' + c.title : 'Dossiers OSINT', sub: c ? STATUS[c.status] : 'base locale chiffrée',
-    actions: c ? html`<button class="btn sm" id="toAi">🤖 Analyser avec l'IA</button><button class="btn sm ghost" id="editCase">⚙</button>` : '',
+    actions: c ? html`<button class="btn sm" id="toBrain">🧠 Cerveau</button><button class="btn sm" id="toAi">🤖 Analyser avec l'IA</button><button class="btn sm ghost" id="editCase">⚙</button>` : '',
   });
   $$('[data-c]', main).forEach(b => b.onclick = () => go('cases', b.dataset.c));
   $('#newCase', main).onclick = newCase;
@@ -57,6 +58,7 @@ export async function mount(main, arg) {
   render(host, html`<div class="wrap"><div class="tabs">${TABS.map(([k, n]) => html`<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${n}</button>`)}</div><div id="tb"></div></div>`);
   $$('[data-tab]', host).forEach(b => b.onclick = () => go('cases', cid + ':' + b.dataset.tab));
   $('#toAi', main).onclick = () => go('ai', 'case:' + cid);
+  $('#toBrain', main).onclick = () => go('brain');
   $('#editCase', main).onclick = () => editCase(c);
   const tb = $('#tb', host);
   ({ ents: tabEnts, graph: tabGraph, evid: tabEvid, time: tabTime, report: tabReport })[tab](tb, c);
@@ -96,7 +98,7 @@ function tabEnts(el, c) {
   $('#addR', el).onclick = () => addRel(c, null, () => tabEnts(el, c));
   $$('[data-e]', el).forEach(t => t.onclick = () => editEnt(c, db.get('ents', t.dataset.e), () => tabEnts(el, c)));
 }
-function editEnt(c, e, done) {
+export function editEnt(c, e, done) {
   e = e ? structuredClone(e) : { caseId: c.id, type: 'username', label: '', fields: [], conf: 1, notes: '' };
   const R = e.id ? rels(c.id).filter(r => r.a === e.id || r.b === e.id) : [];
   const fieldsHtml = () => html`${e.fields.map((f, i) => html`<div class="row" style="margin-bottom:6px"><input type="text" data-fk="${i}" value="${f.k}" placeholder="champ" style="flex:1"><input type="text" data-fv="${i}" value="${f.v}" placeholder="valeur" style="flex:2"><input type="text" data-fs="${i}" value="${f.src || ''}" placeholder="source (URL…)" style="flex:2"><button class="ibtn" data-fx="${i}">✕</button></div>`)}`;
@@ -153,34 +155,15 @@ function addRel(c, from, done) {
   });
 }
 
-// ---------------- Graphe (simulation de forces simple, nœuds déplaçables)
+// ---------------- Graphe du dossier (même moteur que le Cerveau)
 function tabGraph(el, c) {
   const E = ents(c.id), R = rels(c.id);
   if (!E.length) return render(el, html`<div class="empty">Ajoute des entités et des relations pour voir le graphe.</div>`);
-  render(el, html`<svg class="graph" id="g" viewBox="0 0 900 460"></svg><p class="small dim">Glisse les nœuds · clic pour ouvrir · couleur = niveau de confiance</p>`);
-  const svg = $('#g', el), W = 900, H = 460;
-  const N = E.map((e, i) => ({ e, x: W / 2 + Math.cos(i * 2.4) * 160, y: H / 2 + Math.sin(i * 2.4) * 140, vx: 0, vy: 0 }));
-  const byId = Object.fromEntries(N.map(n => [n.e.id, n]));
-  const L = R.map(r => ({ r, a: byId[r.a], b: byId[r.b] })).filter(l => l.a && l.b);
-  const col = { 1: '#ff5c7a', 2: '#ffb547', 3: '#3ddc97' };
-  let drag = null, ticks = 0;
-  const draw = () => {
-    svg.innerHTML = L.map(l => `<line x1="${l.a.x}" y1="${l.a.y}" x2="${l.b.x}" y2="${l.b.y}" stroke="#3a3a55" stroke-width="1.5"/><text x="${(l.a.x + l.b.x) / 2}" y="${(l.a.y + l.b.y) / 2 - 4}" text-anchor="middle" style="fill:#9a9ab3;font-size:10px">${esc2(l.r.label)}</text>`).join('') +
-      N.map((n, i) => `<g data-i="${i}" style="cursor:grab"><circle cx="${n.x}" cy="${n.y}" r="18" fill="#181826" stroke="${col[n.e.conf || 1]}" stroke-width="2.5"/><text x="${n.x}" y="${n.y + 5}" text-anchor="middle" style="font-size:15px">${TYPES[n.e.type]?.[0]}</text><text x="${n.x}" y="${n.y + 34}" text-anchor="middle">${esc2(n.e.label.slice(0, 26))}</text></g>`).join('');
-  };
-  const step = () => {
-    for (const a of N) for (const b of N) if (a !== b) { const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + .01, f = 2200 / d2; a.vx += dx * f / Math.sqrt(d2); a.vy += dy * f / Math.sqrt(d2); }
-    for (const l of L) { const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, d = Math.hypot(dx, dy) || 1, f = (d - 130) * .02; l.a.vx += dx / d * f; l.a.vy += dy / d * f; l.b.vx -= dx / d * f; l.b.vy -= dy / d * f; }
-    for (const n of N) { if (n === drag) continue; n.vx += (W / 2 - n.x) * .004; n.vy += (H / 2 - n.y) * .004; n.vx *= .82; n.vy *= .82; n.x = Math.max(24, Math.min(W - 24, n.x + n.vx)); n.y = Math.max(24, Math.min(H - 40, n.y + n.vy)); }
-    draw();
-    if (++ticks < 300 && document.body.contains(svg)) requestAnimationFrame(step);
-  };
-  step();
-  const pt = ev => { const r = svg.getBoundingClientRect(); return [(ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * H / r.height]; };
-  let moved = false;
-  svg.onpointerdown = ev => { const g = ev.target.closest('[data-i]'); if (!g) return; drag = N[+g.dataset.i]; moved = false; svg.setPointerCapture(ev.pointerId); };
-  svg.onpointermove = ev => { if (!drag) return; moved = true; [drag.x, drag.y] = pt(ev); draw(); };
-  svg.onpointerup = () => { if (drag && !moved) editEnt(c, drag.e, () => tabGraph(el, c)); drag = null; if (ticks >= 300) { ticks = 250; step(); } };
+  render(el, html`<div id="cg"></div><p class="small dim" style="margin-top:8px">Glisse les nœuds · double-clic pour ouvrir · couleur de l'anneau = confiance · <a href="#brain" id="toB">voir tous les dossiers dans le Cerveau →</a></p>`);
+  const col = { 1: '#ff5f7e', 2: '#ffbd59', 3: '#3ee0a1' };
+  const g = createGraph($('#cg', el), { height: 500, onOpen: n => editEnt(c, n.data, () => tabGraph(el, c)) });
+  g.setData(E.map(e => ({ id: e.id, label: e.label, icon: TYPES[e.type]?.[0], ring: col[e.conf || 1], color: '#8b6cff', data: e })), R.map(r => ({ source: r.a, target: r.b, label: r.label, arrow: true })));
+  $('#toB', el).onclick = ev => { ev.preventDefault(); go('brain'); };
 }
 const esc2 = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
