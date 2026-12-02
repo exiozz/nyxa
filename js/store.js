@@ -41,6 +41,31 @@ export async function unlock(password) {
 }
 export function lock() { master = null; cache.clear(); }
 
+// Mode sans mot de passe : clé AES générée sur l'appareil, non exportable, gardée dans IndexedDB.
+export async function createDeviceVault() {
+  await openDb();
+  master = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const check = await seal(master, { ok: 'nyxa' }, 'check');
+  await req(tx('meta', 'readwrite').put({ mode: 'device', key: master, check, created: Date.now() }, 'vault'));
+  cache.clear();
+}
+export async function unlockDevice() {
+  const meta = await getMeta();
+  if (meta?.mode !== 'device') throw new Error('Ce coffre est protégé par un mot de passe');
+  await open(meta.key, meta.check, 'check');
+  master = meta.key;
+  await loadAll();
+}
+export async function hasPassword() { return (await getMeta())?.mode !== 'device'; }
+// Retire le mot de passe : tout est re-chiffré avec une nouvelle clé d'appareil
+export async function removePassword() {
+  const all = [];
+  for (const [c, m] of cache) for (const o of m.values()) all.push([c, o]);
+  await createDeviceVault();
+  for (const [c, o] of all) await write(c, o, false);
+  await loadAll();
+}
+
 export async function changePassword(newPass) {
   const all = [];
   for (const [col, m] of cache) for (const o of m.values()) all.push([col, o]);
@@ -102,14 +127,14 @@ export function snapshot(since = 0) {
   return out;
 }
 // Fusion : le plus récent gagne, enregistrement par enregistrement
-export async function merge(snap) {
+export async function merge(snap, force = false) {
   let n = 0;
   for (const c of Object.keys(snap || {})) {
     if (LOCAL_ONLY.has(c) || !/^[a-z]{2,20}$/.test(c)) continue;
     for (const o of snap[c]) {
       if (!o || typeof o.id !== 'string') continue;
       const cur = col(c).get(o.id);
-      if (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0)) { await write(c, o, false); n++; }
+      if (!cur || (force && c === 'me') || (o.updatedAt || 0) > (cur.updatedAt || 0)) { await write(c, o, false); n++; }
     }
   }
   if (n) for (const f of listeners) f('*', null);

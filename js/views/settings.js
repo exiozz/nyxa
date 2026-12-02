@@ -1,7 +1,7 @@
 // Réglages : synchro QR, sauvegarde, sécurité, panique
 import * as db from '../store.js';
 import * as sync from '../sync.js';
-import { layout, page } from '../shell.js';
+import { layout, page, drawShell } from '../shell.js';
 import { html, render, $, toast, modal, download, confirmBox, promptBox, raw, fmtTime, copy } from '../ui.js';
 import { qrSvg } from './scan.js';
 import { rand, b64url } from '../crypto.js';
@@ -9,6 +9,7 @@ import { rand, b64url } from '../crypto.js';
 export async function mount(main) {
   const { content } = layout(main, { title: 'Réglages', sub: 'synchro, sécurité, sauvegarde' });
   let off = null;
+  let hasPw = await db.hasPassword();
   const draw = () => {
     const s = db.get('me', 'settings') || {};
     const dev = db.get('device', 'self');
@@ -21,6 +22,7 @@ export async function mount(main) {
         <div class="row" style="margin-top:12px">
           <button class="btn grd" id="showQr">Afficher le QR code</button>
           <button class="btn" id="syncNow">Synchroniser maintenant</button>
+          <button class="btn" id="recvBtn">Recevoir depuis un autre appareil</button>
           <button class="btn danger sm" id="rotate">Révoquer tous les appareils liés</button>
         </div>
       </div>
@@ -31,9 +33,14 @@ export async function mount(main) {
       </div>
       <div class="card">
         <h2>🔐 Sécurité</h2>
-        <label>Verrouillage automatique</label>
-        <select id="autolock">${[5, 15, 30, 60, 0].map(m => html`<option value="${m}" ${+(s.autolock ?? 15) === m ? raw('selected') : ''}>${m ? m + ' min d\'inactivité' : 'Jamais'}</option>`)}</select>
-        <div class="row" style="margin-top:12px"><button class="btn" id="chpw">Changer le mot de passe du coffre</button></div>
+        ${hasPw ? html`
+          <p class="small muted">Ton coffre est protégé par un mot de passe : il est demandé à chaque ouverture.</p>
+          <label>Verrouillage automatique</label>
+          <select id="autolock">${[5, 15, 30, 60, 0].map(m => html`<option value="${m}" ${+(s.autolock ?? 15) === m ? raw('selected') : ''}>${m ? m + ' min d\'inactivité' : 'Jamais'}</option>`)}</select>
+          <div class="row" style="margin-top:12px"><button class="btn" id="chpw">Changer le mot de passe</button><button class="btn ghost" id="rmpw">Retirer le mot de passe</button></div>` : html`
+          <p class="small muted">Accès direct : tes données sont chiffrées avec une clé propre à cet appareil, sans mot de passe. Toute personne qui utilise ce navigateur peut ouvrir Nyxa.</p>
+          <p class="small muted">Si d'autres personnes utilisent cet ordinateur ou ce téléphone, ajoute un mot de passe : il sera demandé à l'ouverture et tu pourras verrouiller.</p>
+          <div class="row" style="margin-top:12px"><button class="btn pri" id="chpw">Ajouter un mot de passe (optionnel)</button></div>`}
       </div>
       <div class="card">
         <h2>🛰️ Réseau P2P</h2>
@@ -77,18 +84,33 @@ export async function mount(main) {
         try { const l = await L.verifyKey(k); L.storeKey(k.replace(/\s+/g, '')); toast('Clé ' + l.planName + ' activée', 'ok'); draw(); } catch (e) { toast(e.message, 'err'); }
       });
     });
+    $('#rmpw')?.addEventListener('click', async () => {
+      if (!await confirmBox('Retirer le mot de passe ? Nyxa s\'ouvrira directement sur cet appareil, sans rien demander.', 'Retirer')) return;
+      await db.removePassword(); hasPw = false; toast('Mot de passe retiré', 'ok'); draw(); drawShell();
+    });
+    $('#recvBtn').onclick = async () => {
+      if (!await confirmBox('Le profil, l\'identité et les données de ton autre appareil vont remplacer le profil actuel de cet appareil. Continuer ?', 'Continuer')) return;
+      const { scanModal } = await import('./scan.js');
+      scanModal(async text => {
+        const sec = (text.match(/#link\/([\w-]{20,})/) || [])[1] || (/^[\w-]{40,}$/.test(text.trim()) ? text.trim() : null);
+        if (!sec) return toast('QR code non reconnu', 'err');
+        toast('Recherche de ton autre appareil…');
+        try { const n = await sync.receiveFirst(sec); sync.start(); toast(n + ' éléments reçus', 'ok'); drawShell(); draw(); }
+        catch (e) { toast(e.message, 'err'); }
+      });
+    };
     $('#syncNow').onclick = () => sync.syncNow().then(() => toast('Synchro envoyée', 'ok'));
     $('#rotate').onclick = async () => {
       if (!await confirmBox('Une nouvelle clé de synchro sera créée. Tes appareils actuels ne recevront plus rien tant que tu ne les relies pas à nouveau.', 'Révoquer', true)) return;
       await db.put('me', { id: 'sync', secret: b64url(rand(32)) });
       sync.start(); toast('Clé de synchro renouvelée', 'ok');
     };
-    $('#autolock').onchange = async e => { await db.put('me', { ...(db.get('me', 'settings') || { id: 'settings' }), id: 'settings', autolock: +e.target.value }); toast('Enregistré (effet au prochain déverrouillage)', 'ok'); };
+    $('#autolock')?.addEventListener('change', async e => { await db.put('me', { ...(db.get('me', 'settings') || { id: 'settings' }), id: 'settings', autolock: +e.target.value }); toast('Enregistré (effet au prochain déverrouillage)', 'ok'); });
     $('#chpw').onclick = async () => {
       const p = await promptBox('Nouveau mot de passe', { type: 'password', label: '14 caractères minimum conseillés' });
       if (!p) return; if (p.length < 10) return toast('Trop court', 'err');
       const p2 = await promptBox('Confirmer', { type: 'password' }); if (p !== p2) return toast('Différents', 'err');
-      toast('Re-chiffrement…'); await db.changePassword(p); toast('Mot de passe changé', 'ok');
+      toast('Re-chiffrement…'); await db.changePassword(p); hasPw = true; toast('Mot de passe enregistré', 'ok'); draw(); drawShell();
     };
     $('#saveTurn').onclick = () => {
       const urls = $('#turnUrl').value.trim();

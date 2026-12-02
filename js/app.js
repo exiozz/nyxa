@@ -16,6 +16,41 @@ function scorePass(p) {
   return Math.min(5, s);
 }
 
+const ADJ = ['silent', 'hollow', 'lunar', 'static', 'velvet', 'crimson', 'hidden', 'quiet', 'neon', 'cold', 'faded', 'obscure', 'amber', 'cobalt', 'pale', 'rusty'];
+const NOUN = ['fox', 'raven', 'moth', 'echo', 'comet', 'lynx', 'orbit', 'cipher', 'nomad', 'falcon', 'prism', 'atlas', 'wraith', 'signal', 'ember', 'vector'];
+async function autoProfile() {
+  const id = await newIdentity();
+  const fp = await fingerprint(id.sigPub);
+  await db.put('me', { id: 'identity', ...id, fp });
+  const name = ADJ[randInt(ADJ.length)] + '_' + NOUN[randInt(NOUN.length)];
+  await db.put('me', { id: 'profile', name, handle: name + '#' + fp.slice(0, 4), fp, sigPub: id.sigPub, dhPub: id.dhPub, status: 'online', bio: '', color: `hsl(${randInt(360)} 65% 55%)`, banner: '', badges: ['🌑'], joined: Date.now() });
+  await sync.ensureSecret();
+}
+// Entrée directe : coffre à clé d'appareil créé ou ouvert sans rien demander
+async function enter(meta, linkSecret) {
+  if (!meta) {
+    await db.createDeviceVault();
+    if (linkSecret) return linking(linkSecret);
+    await autoProfile();
+  } else {
+    await db.unlockDevice();
+    if (!db.get('me', 'identity')) await autoProfile();
+  }
+  boot();
+}
+function linking(secret) {
+  render(app, html`<div class="lock land"><main class="land-in" style="grid-template-columns:1fr;max-width:520px">
+    <div class="eye-big" id="eye"></div>
+    <div class="panel"><div class="panel-h"><span>LIAISON</span><span class="dim">P2P CHIFFRÉ</span></div>
+      <p id="st" class="muted">Recherche de ton autre appareil… Laisse Nyxa ouvert dessus.</p>
+      <button class="linkish" id="skip">Annuler et commencer avec un nouveau profil</button></div></main></div>`);
+  import('./eye.js').then(m => m.mountEye($('#eye'), { size: 220 }));
+  $('#skip').onclick = async () => { await autoProfile(); history.replaceState(null, '', '#home'); boot(); };
+  sync.receiveFirst(secret, t => { $('#st').textContent = t; })
+    .then(n => { toast(n + ' éléments reçus', 'ok'); history.replaceState(null, '', '#home'); boot(); })
+    .catch(async err => { $('#st').textContent = err.message; });
+}
+
 function lockScreen(meta, linkSecret, needKey = false) {
   const fresh = !meta;
   render(app, html`
@@ -92,7 +127,7 @@ function lockScreen(meta, linkSecret, needKey = false) {
         const lic = await license.verifyKey(ta.value);
         license.storeKey(ta.value.replace(/\s+/g, ''));
         kst.innerHTML = `<span class="ok">Clé ${lic.planName} activée${lic.exp ? ' jusqu\'au ' + new Date(lic.exp).toLocaleDateString('fr-FR') : ''}.</span>`;
-        setTimeout(() => lockScreen(meta, linkSecret), 700);
+        setTimeout(() => (!meta || meta.mode === 'device') ? enter(meta, linkSecret) : lockScreen(meta, linkSecret), 500);
       } catch (err) { kst.innerHTML = `<span class="bad">${err.message}</span>`; }
     };
     return;
@@ -178,7 +213,7 @@ async function boot() {
   route();
   // verrouillage automatique
   const mins = +(db.get('me', 'settings')?.autolock ?? 15);
-  if (mins > 0) {
+  if (mins > 0 && await db.hasPassword()) {
     let t; const reset = () => { clearTimeout(t); t = setTimeout(() => { db.lock(); location.reload(); }, mins * 60000); };
     ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, reset, { passive: true })); reset();
   }
@@ -195,7 +230,10 @@ function route() {
   const meta = await db.getMeta();
   const m = location.hash.match(/^#link\/([\w-]{20,})/);
   if (!await license.current()) return lockScreen(meta, m && !meta ? m[1] : undefined, true);
-  if (m && !meta) return lockScreen(null, m[1]);
+  if (!meta || meta.mode === 'device') {
+    if (m && meta) { toast('Cet appareil a déjà un profil. Pour le remplacer, utilise Réglages → Recevoir depuis un autre appareil.'); history.replaceState(null, '', '#'); }
+    return enter(meta, m && !meta ? m[1] : undefined);
+  }
   if (m && meta) { toast('Cet appareil a déjà un coffre : déverrouille-le. Pour le relier, efface-le d\'abord.'); history.replaceState(null, '', '#'); }
   lockScreen(meta);
 })();

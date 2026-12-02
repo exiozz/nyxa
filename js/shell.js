@@ -47,6 +47,7 @@ export function drawShell() {
   import('./eye.js').then(m => m.mountEye($('#railEye'), { size: 40, mini: true }));
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   $('#lockBtn').onclick = () => { db.lock(); location.hash = ''; location.reload(); };
+  db.hasPassword().then(h => { const b = $('#lockBtn'); if (b) b.hidden = !h; });
 }
 
 export async function go(id, arg) {

@@ -63,7 +63,7 @@ export async function receiveFirst(secret, onProgress) {
     rr.onMessage(async msg => {
       if (msg.t !== 'snap') return;
       clearTimeout(to);
-      const n = await db.merge(msg.data);
+      const n = await db.merge(msg.data, true);
       rr.leave();
       res(n);
     });
