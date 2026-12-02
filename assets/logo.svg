@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nyxa">
   <defs>
     <linearGradient id="nxg" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#d6c8ff"/>
-      <stop offset=".45" stop-color="#8b6cff"/>
-      <stop offset="1" stop-color="#2ee6d6"/>
+      <stop offset="0" stop-color="#ffc2c2"/>
+      <stop offset=".45" stop-color="#ff2d4a"/>
+      <stop offset="1" stop-color="#8e0017"/>
     </linearGradient>
     <radialGradient id="nxbg" cx="32" cy="20" r="44" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#1d1638"/>
+      <stop offset="0" stop-color="#2a0a10"/>
       <stop offset="1" stop-color="#07070d"/>
     </radialGradient>
     <radialGradient id="nxglow" cx="32" cy="32" r="16" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#8b6cff" stop-opacity=".55"/>
-      <stop offset="1" stop-color="#8b6cff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#ff2d4a" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ff2d4a" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="64" height="64" rx="18" fill="url(#nxbg)"/>
@@ -19,6 +19,6 @@
   <circle cx="32" cy="32" r="16" fill="url(#nxglow)"/>
   <path d="M9 32C15 21.5 23 16.5 32 16.5S49 21.5 55 32C49 42.5 41 47.5 32 47.5S15 42.5 9 32Z" fill="none" stroke="url(#nxg)" stroke-width="3" stroke-linejoin="round"/>
   <circle cx="32" cy="32" r="10" fill="url(#nxg)"/>
-  <circle cx="36.2" cy="28.6" r="8.2" fill="#0b0a16"/>
+  <circle cx="36.2" cy="28.6" r="8.2" fill="#120507"/>
   <circle cx="49" cy="15.5" r="1.4" fill="#fff" opacity=".9"/>
 </svg>

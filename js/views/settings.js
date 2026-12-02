@@ -25,6 +25,10 @@ export async function mount(main) {
         </div>
       </div>
       <div class="card">
+        <h2>🎨 Apparence</h2>
+        <div class="row">${[['red', '🔴 Rouge (défaut)'], ['violet', '🟣 Violet nuit']].map(([k, n]) => html`<button class="btn ${(document.documentElement.dataset.theme || 'red') === k ? 'pri' : ''}" data-theme-set="${k}">${n}</button>`)}</div>
+      </div>
+      <div class="card">
         <h2>🔐 Sécurité</h2>
         <label>Verrouillage automatique</label>
         <select id="autolock">${[5, 15, 30, 60, 0].map(m => html`<option value="${m}" ${+(s.autolock ?? 15) === m ? raw('selected') : ''}>${m ? m + ' min d\'inactivité' : 'Jamais'}</option>`)}</select>
@@ -62,6 +66,7 @@ export async function mount(main) {
         d => { $('#cpl', d).onclick = () => copy(url, 'Lien copié'); });
       sync.start(sec);
     };
+    document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { const t = b.dataset.themeSet; document.documentElement.dataset.theme = t; try { localStorage.setItem('nyxa.theme', t); } catch {} draw(); });
     $('#syncNow').onclick = () => sync.syncNow().then(() => toast('Synchro envoyée', 'ok'));
     $('#rotate').onclick = async () => {
       if (!await confirmBox('Une nouvelle clé de synchro sera créée. Tes appareils actuels ne recevront plus rien tant que tu ne les relies pas à nouveau.', 'Révoquer', true)) return;

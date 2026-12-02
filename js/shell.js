@@ -34,7 +34,7 @@ export function drawShell() {
   render(document.getElementById('app'), html`
   <div class="shell">
     <aside class="rail" aria-label="Navigation">
-      <img class="logo" src="assets/logo.svg" alt="Nyxa">
+      <div class="eye-logo" id="railEye" title="Nyxa"></div>
       <div class="sep"></div>
       ${VIEWS.map(v => html`<button class="rbtn" data-go="${v.id}" aria-label="${v.label}">${icon(v.icon)}<span class="tip">${v.label}</span></button>`)}
       <div class="spacer"></div>
@@ -44,6 +44,7 @@ export function drawShell() {
     </aside>
     <div class="main" id="main"></div>
   </div>`);
+  import('./eye.js').then(m => m.mountEye($('#railEye'), { size: 40, mini: true }));
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   $('#lockBtn').onclick = () => { db.lock(); location.hash = ''; location.reload(); };
 }

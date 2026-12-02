@@ -16,11 +16,19 @@ function scorePass(p) {
 
 function lockScreen(meta, linkSecret) {
   const fresh = !meta;
+  const TICK = ['0 serveur de données', 'coffre chiffré AES-256-GCM', 'messages signés ECDSA', 'P2P chiffré de bout en bout', 'IA 100 % locale', 'aucun traceur', 'synchro QR entre tes appareils', 'graphe OSINT et corrélations', 'mode panique'];
   render(app, html`
-  <div class="lock"><div class="box">
-    <img class="logo" src="assets/logo.svg" alt="">
-    <h1><span class="grad">Nyxa</span></h1>
-    <p class="muted" style="text-align:center">Réseau chiffré pour l'OPSEC, l'OSINT et le hacking éthique.<br>Tes données restent sur ton appareil.</p>
+  <div class="lock land">
+    <div class="ticker"><div>${[...TICK, ...TICK].map(t => html`<b>●</b> ${t} &nbsp;&nbsp; `)}</div></div>
+    <div class="land-in">
+      <div>
+        <div class="brand"><img src="assets/logo.svg" alt=""><b>Nyxa</b></div>
+        <h1 class="headline">Ton QG <span class="acc">OSINT</span>,<br>chiffré et<br>invisible.</h1>
+        <p class="lede">Réseau social pair-à-pair pour l'OPSEC, l'OSINT et le hacking éthique. Dossiers d'enquête, graphe, outils et IA locale : tout reste sur ton appareil.</p>
+        <div class="tags"><span class="mtag">0 serveur</span><span class="mtag">AES-256 local</span><span class="mtag">P2P signé</span></div>
+      </div>
+      <div class="box">
+        <div class="eye-big" id="eye"></div>
     <div class="card">
     ${fresh ? html`
       ${linkSecret ? html`<p class="pill acc">📱 Liaison avec un autre appareil</p><p class="small muted">Choisis un mot de passe pour cet appareil. Ton profil, tes dossiers et tes messages vont arriver depuis ton autre appareil.</p>` : html`<h2>Créer ton coffre</h2><p class="small muted">Ce mot de passe chiffre tout sur cet appareil. <b>Il n'existe aucune récupération</b> : si tu l'oublies, tout est perdu.</p>`}
@@ -36,15 +44,18 @@ function lockScreen(meta, linkSecret) {
     ` : html`
       <h2>Déverrouiller</h2>
       <form id="f">
-        <label>Mot de passe</label><input type="password" id="p1" required autofocus autocomplete="current-password">
+        <label>Mot de passe</label><input type="password" id="p1" required autocomplete="current-password">
         <button class="btn grd" style="width:100%;margin-top:16px;justify-content:center" id="go">Déverrouiller</button>
         <p id="st" class="small muted" style="margin-top:10px"></p>
       </form>
       <hr><button class="btn danger sm" id="wipe">Effacer toutes les données de cet appareil</button>
     `}
     </div>
-    <p class="small dim" style="text-align:center;margin-top:12px">Aucun compte, aucun serveur, aucun traceur.</p>
-  </div></div>`);
+        <p class="small dim" style="text-align:center;margin-top:12px">Aucun compte, aucun serveur, aucun traceur.</p>
+      </div>
+    </div>
+  </div>`);
+  import('./eye.js').then(m => { m.mountEye($('#eye'), { size: innerWidth < 860 ? 150 : 210 }); });
 
   const st = $('#st');
   const p1 = $('#p1');
@@ -115,6 +126,8 @@ function route() {
 }
 
 (async () => {
+  try { const t = localStorage.getItem('nyxa.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+  import('./eye.js').then(m => m.stars());
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const meta = await db.getMeta();
   const m = location.hash.match(/^#link\/([\w-]{20,})/);
