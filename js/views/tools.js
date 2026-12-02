@@ -395,7 +395,29 @@ function metaTool(el) {
 // ------------------------------------------------------------------ lien suspect
 const LOGGERS = 'grabify.link grabify.org grabify.icu iplogger.org iplogger.com iplogger.ru iplogger.co iplogger.info 2no.co yip.su blasze.com ps3cfw.com bmwforum.co leancoding.co quickmessage.us spottyfly.com stopify.co yourmy.monster freegiftcards.co joinmy.site curiouscat.club catsnthings.fun catsnthing.com gyazos.com wow-ss.com ipgrabber.ru ipgraber.ru lovebird.guru trulove.guru dateing.club otherhalf.life shrekis.life datasig.io datauth.io headshot.monster gaming-at-my.best progaming.monster screenshare.host myprivate.pics noodshare.pics minecraftskins.net iplis.ru 02ip.ru ezstat.ru canarytokens.com'.split(' ');
 const SHORT = 'bit.ly tinyurl.com t.co goo.gl is.gd cutt.ly rb.gy shorturl.at ow.ly buff.ly rebrand.ly s.id t.ly v.gd tiny.cc bl.ink short.io lnkd.in shorte.st adf.ly linktr.ee'.split(' ');
-const BRANDS = ['roblox.com', 'discord.com', 'discord.gg', 'discordapp.com', 'steamcommunity.com', 'steampowered.com', 'google.com', 'paypal.com', 'instagram.com', 'tiktok.com', 'github.com', 'microsoft.com', 'apple.com', 'epicgames.com', 'twitch.tv', 'x.com', 'twitter.com', 'facebook.com', 'netflix.com', 'amazon.com', 'binance.com', 'coinbase.com', 'snapchat.com', 'youtube.com'];
+// Marques souvent imitées → tous leurs domaines officiels
+const BRANDS = {
+  roblox: ['roblox.com', 'rbxcdn.com', 'rbx.com', 'robloxlabs.com', 'roblox.qq.com'],
+  discord: ['discord.com', 'discord.gg', 'discordapp.com', 'discordapp.net', 'discord.media', 'discord.gift', 'discord.new', 'discordstatus.com', 'dis.gd'],
+  steam: ['steamcommunity.com', 'steampowered.com', 'steamstatic.com', 's.team', 'steamdeck.com'],
+  google: ['google.com', 'google.fr', 'googleusercontent.com', 'gstatic.com', 'goo.gl', 'g.co', 'youtube.com', 'youtu.be'],
+  youtube: ['youtube.com', 'youtu.be', 'ytimg.com'],
+  paypal: ['paypal.com', 'paypal.me', 'paypalobjects.com'],
+  instagram: ['instagram.com', 'cdninstagram.com', 'instagr.am'],
+  tiktok: ['tiktok.com', 'tiktokcdn.com', 'tiktokv.com'],
+  github: ['github.com', 'githubusercontent.com', 'githubassets.com', 'github.dev', 'github.blog', 'githubstatus.com'],
+  microsoft: ['microsoft.com', 'live.com', 'outlook.com', 'office.com', 'microsoftonline.com', 'xbox.com', 'aka.ms'],
+  apple: ['apple.com', 'icloud.com', 'apple.co'],
+  epicgames: ['epicgames.com', 'fortnite.com', 'unrealengine.com'],
+  twitch: ['twitch.tv', 'twitchcdn.net', 'ttvnw.net'],
+  twitter: ['twitter.com', 'x.com', 't.co', 'twimg.com'],
+  facebook: ['facebook.com', 'fb.com', 'fbcdn.net', 'messenger.com', 'meta.com'],
+  netflix: ['netflix.com', 'nflxext.com'], amazon: ['amazon.com', 'amazon.fr', 'amzn.to', 'amazonaws.com'],
+  binance: ['binance.com'], coinbase: ['coinbase.com'], snapchat: ['snapchat.com', 'snap.com'],
+};
+// Hébergeurs où chaque utilisateur a son propre sous-domaine (le « vrai » site est le sous-domaine)
+const HOSTING = { 'github.io': 'GitHub Pages', 'gitlab.io': 'GitLab Pages', 'vercel.app': 'Vercel', 'netlify.app': 'Netlify', 'pages.dev': 'Cloudflare Pages', 'workers.dev': 'Cloudflare Workers', 'web.app': 'Firebase', 'firebaseapp.com': 'Firebase', 'herokuapp.com': 'Heroku', 'onrender.com': 'Render', 'glitch.me': 'Glitch', 'replit.app': 'Replit', 'repl.co': 'Replit', 'surge.sh': 'Surge', 'blogspot.com': 'Blogger', 'wixsite.com': 'Wix', 'weebly.com': 'Weebly', '000webhostapp.com': '000webhost', 'neocities.org': 'Neocities' };
+const TUNNELS = ['ngrok.io', 'ngrok-free.app', 'ngrok.app', 'trycloudflare.com', 'loca.lt', 'serveo.net', 'localhost.run'];
 const BAD_TLD = 'xyz top gq tk ml cf ga click gift monster fun site online live icu buzz rest cam sbs cfd lol quest zip mov'.split(' ');
 const BAIT = /(free|gratuit|nitro|robux|gift|giveaway|cadeau|verify|verif|login|signin|account|secure|claim|reward|airdrop|wallet|steam-?trade|hack|generator|password)/i;
 function lev(a, b) { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
@@ -407,8 +429,20 @@ function analyzeUrl(input) {
   let s = input.trim();
   if (!/^[a-z][\w+.-]*:/i.test(s)) s = 'http://' + s;
   try { u = new URL(s); } catch { return { err: 'URL invalide' }; }
-  const host = u.hostname.toLowerCase(), reg = regDomain(host);
+  const host = u.hostname.toLowerCase();
   const add = (lvl, t) => f.push([lvl, t]);
+  const hostSuffix = Object.keys(HOSTING).find(d => host.endsWith('.' + d));
+  let reg = regDomain(host), core = host;
+  if (hostSuffix) {
+    const sub = host.slice(0, -hostSuffix.length - 1).split('.').at(-1);
+    reg = sub + '.' + hostSuffix; core = host.slice(0, -hostSuffix.length - 1);
+    add(0, `Site personnel hébergé sur ${HOSTING[hostSuffix]} (compte « ${sub} »). Normal pour un projet perso, mais n'importe qui peut en créer un : ce n'est pas un site officiel de ${HOSTING[hostSuffix]}.`);
+  }
+  const official = Object.entries(BRANDS).find(([, ds]) => ds.some(d => host === d || host.endsWith('.' + d)) || (ds[0].startsWith('google.') && /^google\.[a-z.]{2,6}$/.test(reg)));
+  if (official) add(0, `Domaine officiel ${official[0][0].toUpperCase() + official[0].slice(1)} : ${reg}`);
+  const tunnel = TUNNELS.find(d => host === d || host.endsWith('.' + d));
+  if (tunnel) core = host.slice(0, -tunnel.length - 1);
+  if (tunnel) add(2, 'Tunnel temporaire (ngrok, Cloudflare Tunnel…) : souvent utilisé pour du phishing ou des IP loggers faits maison.');
   if (LOGGERS.some(d => host === d || host.endsWith('.' + d))) add(3, 'Domaine connu d\'IP logger : ouvrir le lien donne ton adresse IP, ton navigateur et ta position approximative à la personne qui l\'a créé.');
   if (SHORT.some(d => host === d || host.endsWith('.' + d))) add(2, 'Raccourcisseur de lien : la vraie destination est cachée. Déplie-le avant de l\'ouvrir (en ajoutant « + » à la fin pour bit.ly, ou via un service de dépliage).');
   if (host.includes('xn--')) add(3, 'Nom de domaine en punycode (IDN) : peut imiter un vrai site avec des lettres d\'un autre alphabet.');
@@ -418,16 +452,26 @@ function analyzeUrl(input) {
   if (u.protocol === 'http:' && /^https?:/i.test(input.trim())) add(1, 'Pas de HTTPS : la connexion n\'est pas chiffrée.');
   if (!['http:', 'https:'].includes(u.protocol)) add(3, 'Protocole inhabituel : ' + u.protocol);
   const tld = host.split('.').at(-1);
-  if (BAD_TLD.includes(tld)) add(1, `Extension .${tld} très utilisée pour l'arnaque (pas forcément malveillante).`);
+  if (BAD_TLD.includes(tld) && !official) add(1, `Extension .${tld} très utilisée pour l'arnaque (pas forcément malveillante).`);
   if (host.split('.').length > 4) add(1, 'Beaucoup de sous-domaines : technique courante pour cacher le vrai domaine.');
-  for (const b of BRANDS) {
-    const bn = b.split('.')[0];
-    if (reg === b || (b === 'discord.gg' && reg === 'discord.gg')) { add(0, `Domaine officiel : ${b}`); continue; }
+  if (!official) {
     const regName = reg.split('.')[0];
-    if (regName !== bn && (lev(regName, bn) <= (bn.length > 5 ? 2 : 1) || skel(regName) === skel(bn))) add(3, `Typosquatting : « ${reg} » imite ${b}.`);
-    else if (host.includes(bn) && reg !== b && !reg.endsWith('.' + b)) add(2, `Contient « ${bn} » mais le vrai domaine est ${reg}, pas ${b}.`);
+    const tokens = [...new Set([...core.split(/[.-]/), regName.replace(/-/g, '')])].filter(t => t.length >= 4);
+    let typo = false;
+    for (const [bn, ds] of Object.entries(BRANDS)) {
+      const names = [...new Set([bn, ...ds.map(d => d.split('.')[0])])].filter(n => n.length >= 4);
+      for (const t of tokens) for (const n of names) {
+        if (typo || t === n) continue;
+        const near = skel(t) === skel(n) || (t[0] === n[0] && lev(t, n) <= (n.length > 7 ? 2 : 1));
+        if (near) { add(3, `Typosquatting : « ${t} » imite ${n} (${ds[0]}).`); typo = true; }
+      }
+      if (!typo && core.includes(bn)) add(core.split(/[.-]/).includes(bn) || regName === bn ? 2 : 1, `Contient « ${bn} » mais le vrai domaine est ${reg}, pas ${ds[0]}.`);
+    }
   }
-  if (BAIT.test(u.pathname + u.search + host)) add(1, 'Mots-appâts (free, nitro, robux, verify, login…) typiques du phishing.');
+  if (!official && BAIT.test(u.pathname + u.search + core)) {
+    add(1, 'Mots-appâts (free, nitro, robux, verify, login…) typiques du phishing.');
+    if (BAD_TLD.includes(tld) || /(robux|nitro|steam|gift)/i.test(core)) add(2, 'Appât + domaine non officiel : schéma classique de faux site « cadeau gratuit ».');
+  }
   if (/\.(exe|scr|bat|cmd|msi|apk|jar|lnk|ps1|vbs|js|hta|iso|rar|zip|7z)(\?|$)/i.test(u.pathname)) add(2, 'Téléchargement direct d\'un fichier exécutable ou d\'une archive.');
   if (/(token|session|cookie|roblosecurity)/i.test(u.search)) add(2, 'Paramètres qui parlent de token ou de session : méfiance.');
   if ((u.search + u.hash).length > 200) add(1, 'Paramètres très longs : souvent du pistage ou de l\'encodage.');
